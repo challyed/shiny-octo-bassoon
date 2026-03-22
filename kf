@@ -580,6 +580,9 @@
   <div class="section-header">
     <div class="section-title" id="section-title">All Items</div>
     <div id="items-actions" style="display:flex;gap:10px;flex-wrap:wrap;">
+      <button class="btn-scan" onclick="exportJSON()">⬇ Export</button>
+      <button class="btn-scan" onclick="document.getElementById('import-input').click()">⬆ Import</button>
+      <input type="file" id="import-input" accept=".json" style="display:none" onchange="importJSON(event)" />
       <button class="btn-scan" onclick="openScanner()">📷 Scan Barcode</button>
       <button class="btn-add" onclick="toggleForm()">
         <span id="add-btn-icon">＋</span> Add Item
@@ -1107,6 +1110,82 @@
     } else {
       banner.classList.remove('show');
     }
+  }
+
+  // ---- Import / Export ----
+  function exportJSON() {
+    const payload = {
+      app: 'KeepFresh',
+      exportedAt: new Date().toISOString(),
+      version: 1,
+      items,
+      expiryDefaults,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const date = new Date().toISOString().split('T')[0];
+    a.href = url;
+    a.download = `keepfresh-backup-${date}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function importJSON(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const payload = JSON.parse(e.target.result);
+
+        // Validate it looks like a KeepFresh export
+        if (!payload.items || !Array.isArray(payload.items)) {
+          alert('❌ Invalid file — could not find an items list. Make sure you\'re importing a KeepFresh JSON backup.');
+          return;
+        }
+
+        const incoming = payload.items.length;
+        const existing = items.length;
+
+        // If there are existing items, ask user what to do
+        let mode = 'replace';
+        if (existing > 0) {
+          const choice = confirm(
+            `You have ${existing} existing item${existing !== 1 ? 's' : ''}.\n\n` +
+            `Click OK to MERGE (keep existing + add ${incoming} imported).\n` +
+            `Click Cancel to REPLACE (delete existing, import ${incoming} fresh).`
+          );
+          mode = choice ? 'merge' : 'replace';
+        }
+
+        if (mode === 'replace') {
+          items = payload.items;
+        } else {
+          // Merge: avoid duplicates by id
+          const existingIds = new Set(items.map(i => i.id));
+          const newItems = payload.items.filter(i => !existingIds.has(i.id));
+          items = [...items, ...newItems];
+        }
+
+        // Import defaults if present
+        if (payload.expiryDefaults) {
+          expiryDefaults = payload.expiryDefaults;
+          localStorage.setItem('keepfresh-defaults', JSON.stringify(expiryDefaults));
+        }
+
+        save();
+        render();
+
+        const added = mode === 'replace' ? incoming : payload.items.filter(i => !new Set(items.map(x => x.id)).has(i.id)).length;
+        alert(`✅ Import complete! ${mode === 'replace' ? `${incoming} item${incoming !== 1 ? 's' : ''} loaded.` : `${items.length} total items (merged).`}`);
+      } catch (err) {
+        alert('❌ Failed to parse file. Make sure it\'s a valid KeepFresh JSON export.');
+      }
+    };
+    reader.readAsText(file);
+    // Reset input so the same file can be re-imported if needed
+    event.target.value = '';
   }
 
   // ---- Barcode Scanner ----
