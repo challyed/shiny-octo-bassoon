@@ -1,0 +1,1283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KeepFresh – Food Expiry Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,600;0,900;1,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f5f0e8;
+    --surface: #fffef9;
+    --border: #d6cfc0;
+    --text: #1a1610;
+    --muted: #8a8070;
+    --accent: #2d5a27;
+    --accent-light: #e8f0e6;
+    --warn: #b85c00;
+    --warn-light: #fdf0e3;
+    --danger: #8b1a1a;
+    --danger-light: #fdeaea;
+    --ok: #2d5a27;
+    --ok-light: #e8f0e6;
+    --fridge: #2563a8;
+    --freezer: #1e3a5f;
+    --cupboard: #7c4a1e;
+    --tag-r: 8px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Mono', monospace;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 0 0 80px;
+  }
+
+  header {
+    background: var(--text);
+    color: var(--bg);
+    padding: 28px 32px 24px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .logo {
+    font-family: 'Fraunces', serif;
+    font-weight: 900;
+    font-size: 2.2rem;
+    letter-spacing: -1px;
+    line-height: 1;
+  }
+
+  .logo span { color: #7ec87e; }
+
+  .tagline {
+    font-size: 0.7rem;
+    color: #a09888;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+
+  .stats-bar {
+    display: flex;
+    gap: 24px;
+  }
+
+  .stat {
+    text-align: right;
+  }
+
+  .stat-num {
+    font-family: 'Fraunces', serif;
+    font-weight: 600;
+    font-size: 1.6rem;
+    line-height: 1;
+  }
+
+  .stat-label { font-size: 0.65rem; color: #a09888; letter-spacing: 0.1em; text-transform: uppercase; }
+  .stat-num.red { color: #ff7070; }
+  .stat-num.amber { color: #ffb347; }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    background: var(--text);
+    padding: 0 32px;
+    gap: 4px;
+    border-bottom: 3px solid var(--border);
+  }
+
+  .tab {
+    padding: 10px 20px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    border: none;
+    cursor: pointer;
+    border-radius: 8px 8px 0 0;
+    transition: all 0.15s;
+    color: #a09888;
+    background: transparent;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .tab .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  .tab[data-loc="fridge"] .dot { background: var(--fridge); }
+  .tab[data-loc="freezer"] .dot { background: var(--freezer); }
+  .tab[data-loc="cupboard"] .dot { background: var(--cupboard); }
+  .tab[data-loc="all"] .dot { background: #7ec87e; }
+
+  .tab.active {
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  /* Main content */
+  main { padding: 28px 32px; max-width: 960px; margin: 0 auto; }
+
+  .section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .section-title {
+    font-family: 'Fraunces', serif;
+    font-size: 1.5rem;
+    font-weight: 600;
+    font-style: italic;
+  }
+
+  /* Add item form */
+  .add-form {
+    background: var(--surface);
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 28px;
+    display: none;
+  }
+
+  .add-form.open { display: block; }
+
+  .form-row {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1;
+    min-width: 140px;
+  }
+
+  .form-group label {
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .form-group input, .form-group select {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.85rem;
+    padding: 10px 12px;
+    border: 1.5px solid var(--border);
+    border-radius: var(--tag-r);
+    background: var(--bg);
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  .form-group input:focus, .form-group select:focus {
+    border-color: var(--accent);
+  }
+
+  .form-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 16px;
+  }
+
+  .btn {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.78rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 10px 20px;
+    border-radius: var(--tag-r);
+    border: none;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .btn-primary {
+    background: var(--text);
+    color: var(--bg);
+  }
+  .btn-primary:hover { background: #3a3020; }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--muted);
+    border: 1.5px solid var(--border);
+  }
+  .btn-ghost:hover { border-color: var(--muted); }
+
+  .btn-add {
+    background: var(--accent);
+    color: #fff;
+    font-size: 0.78rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 10px 20px;
+    border-radius: var(--tag-r);
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.15s;
+  }
+  .btn-add:hover { background: #234820; }
+
+  .btn-scan {
+    background: var(--surface);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.78rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 10px 20px;
+    border-radius: var(--tag-r);
+    border: 2px solid var(--border);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.15s;
+  }
+  .btn-scan:hover { border-color: var(--text); background: var(--bg); }
+
+  /* Sort/filter bar */
+  .filter-bar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+
+  .filter-label { font-size: 0.65rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+
+  .filter-btn {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem;
+    padding: 5px 12px;
+    border-radius: 20px;
+    border: 1.5px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .filter-btn.active, .filter-btn:hover {
+    background: var(--text);
+    color: var(--bg);
+    border-color: var(--text);
+  }
+
+  /* Items grid */
+  .items-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 14px;
+  }
+
+  .item-card {
+    background: var(--surface);
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    position: relative;
+    transition: transform 0.15s, box-shadow 0.15s;
+    animation: fadeIn 0.2s ease;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .item-card:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,0.08); }
+
+  .item-card.expired { border-color: var(--danger); background: var(--danger-light); }
+  .item-card.expiring { border-color: var(--warn); background: var(--warn-light); }
+  .item-card.ok { border-color: var(--border); }
+
+  .item-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .item-name {
+    font-family: 'Fraunces', serif;
+    font-weight: 600;
+    font-size: 1.05rem;
+    line-height: 1.2;
+    flex: 1;
+  }
+
+  .item-delete {
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 1rem;
+    padding: 2px;
+    transition: color 0.15s;
+    line-height: 1;
+  }
+  .item-delete:hover { color: var(--danger); }
+
+  .item-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+
+  .tag {
+    font-size: 0.62rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 20px;
+    font-weight: 500;
+  }
+
+  .tag-loc-fridge { background: #dceeff; color: var(--fridge); }
+  .tag-loc-freezer { background: #d5e0f0; color: var(--freezer); }
+  .tag-loc-cupboard { background: #f0e4d4; color: var(--cupboard); }
+
+  .tag-status-ok { background: var(--ok-light); color: var(--ok); }
+  .tag-status-expiring { background: var(--warn-light); color: var(--warn); }
+  .tag-status-expired { background: var(--danger-light); color: var(--danger); }
+
+  .tag-cat { background: #f0ecff; color: #4c3899; }
+
+  .item-expiry {
+    font-size: 0.72rem;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .days-badge {
+    font-family: 'Fraunces', serif;
+    font-weight: 900;
+    font-size: 1.8rem;
+    line-height: 1;
+    margin-bottom: 2px;
+  }
+
+  .days-badge.red { color: var(--danger); }
+  .days-badge.amber { color: var(--warn); }
+  .days-badge.green { color: var(--ok); }
+
+  .days-label { font-size: 0.65rem; color: var(--muted); letter-spacing: 0.05em; }
+
+  /* Empty state */
+  .empty {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--muted);
+  }
+
+  .empty-icon { font-size: 3rem; margin-bottom: 12px; }
+  .empty-text { font-family: 'Fraunces', serif; font-style: italic; font-size: 1.1rem; }
+  .empty-sub { font-size: 0.75rem; margin-top: 6px; }
+
+  .item-price {
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-top: 5px;
+  }
+  .price-total {
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  /* Quantity control */
+  .qty-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .qty-btn {
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    border: 1.5px solid var(--border);
+    background: transparent;
+    cursor: pointer;
+    font-size: 0.9rem;
+    line-height: 1;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.12s;
+    color: var(--text);
+  }
+  .qty-btn:hover { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .qty-val { font-size: 0.8rem; min-width: 20px; text-align: center; }
+
+  /* Notifications banner */
+  .notif-banner {
+    background: var(--danger);
+    color: #fff;
+    padding: 10px 32px;
+    font-size: 0.78rem;
+    letter-spacing: 0.04em;
+    display: none;
+    align-items: center;
+    gap: 10px;
+  }
+  .notif-banner.show { display: flex; }
+
+  @media (max-width: 600px) {
+    header { padding: 20px 16px; }
+    main { padding: 20px 16px; }
+    .tabs { padding: 0 16px; }
+    .tab { padding: 10px 12px; font-size: 0.68rem; }
+    .items-grid { grid-template-columns: 1fr; }
+  }
+
+  /* Metrics */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 16px;
+  }
+  .metric-card {
+    background: var(--surface);
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+  .metric-card.full { grid-column: 1 / -1; }
+  .metric-title {
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .metric-value {
+    font-family: 'Fraunces', serif;
+    font-weight: 900;
+    font-size: 2.2rem;
+    line-height: 1;
+  }
+  .metric-value.green { color: var(--ok); }
+  .metric-value.red { color: var(--danger); }
+  .metric-value.amber { color: var(--warn); }
+  .metric-sub { font-size: 0.72rem; color: var(--muted); margin-top: 4px; }
+  .bar-chart { margin-top: 12px; }
+  .bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 0.72rem; }
+  .bar-label { width: 120px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0; }
+  .bar-track { flex: 1; background: var(--border); border-radius: 4px; height: 8px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 4px; transition: width 0.4s ease; }
+  .bar-val { width: 40px; text-align: right; color: var(--muted); flex-shrink: 0; }
+
+  /* Expiry Defaults */
+  .defaults-grid { display: grid; gap: 10px; }
+  .default-row {
+    background: var(--surface);
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .default-loc-badge {
+    font-size: 0.62rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+  .default-cat { flex: 1; font-size: 0.82rem; min-width: 140px; }
+  .default-days-wrap { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+  .default-days-wrap label { font-size: 0.65rem; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
+  .default-days-input {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.85rem;
+    width: 70px;
+    padding: 6px 10px;
+    border: 1.5px solid var(--border);
+    border-radius: var(--tag-r);
+    background: var(--bg);
+    color: var(--text);
+    outline: none;
+    text-align: center;
+  }
+  .default-days-input:focus { border-color: var(--accent); }
+  .default-hint { font-size: 0.65rem; color: var(--muted); }
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/zxing-js/0.21.2/umd/index.min.js"></script>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">Keep<span>Fresh</span></div>
+    <div class="tagline">Stop wasting. Start saving.</div>
+  </div>
+  <div class="stats-bar">
+    <div class="stat">
+      <div class="stat-num red" id="stat-expired">0</div>
+      <div class="stat-label">Expired</div>
+    </div>
+    <div class="stat">
+      <div class="stat-num amber" id="stat-expiring">0</div>
+      <div class="stat-label">Expiring soon</div>
+    </div>
+    <div class="stat">
+      <div class="stat-num" id="stat-total">0</div>
+      <div class="stat-label">Total items</div>
+    </div>
+    <div class="stat">
+      <div class="stat-num red" id="stat-atrisk">£0.00</div>
+      <div class="stat-label">Money at risk</div>
+    </div>
+  </div>
+</header>
+
+<div class="notif-banner" id="notif-banner">
+  <span>⚠️</span>
+  <span id="notif-text"></span>
+</div>
+
+<div class="tabs">
+  <button class="tab active" data-view="items" data-loc="all" onclick="setTab(this)"><span class="dot" style="background:#7ec87e"></span>All</button>
+  <button class="tab" data-view="items" data-loc="fridge" onclick="setTab(this)"><span class="dot" style="background:var(--fridge)"></span>Fridge</button>
+  <button class="tab" data-view="items" data-loc="freezer" onclick="setTab(this)"><span class="dot" style="background:var(--freezer)"></span>Freezer</button>
+  <button class="tab" data-view="items" data-loc="cupboard" onclick="setTab(this)"><span class="dot" style="background:var(--cupboard)"></span>Cupboard</button>
+  <button class="tab" data-view="metrics" onclick="setTabView(this, 'metrics')"><span class="dot" style="background:#9b59b6"></span>Metrics</button>
+  <button class="tab" data-view="defaults" onclick="setTabView(this, 'defaults')"><span class="dot" style="background:#e67e22"></span>Expiry Defaults</button>
+</div>
+
+<main>
+  <div class="section-header">
+    <div class="section-title" id="section-title">All Items</div>
+    <div id="items-actions" style="display:flex;gap:10px;flex-wrap:wrap;">
+      <button class="btn-scan" onclick="openScanner()">📷 Scan Barcode</button>
+      <button class="btn-add" onclick="toggleForm()">
+        <span id="add-btn-icon">＋</span> Add Item
+      </button>
+    </div>
+  </div>
+
+  <!-- Scanner Modal -->
+  <div id="scanner-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:1000; flex-direction:column; align-items:center; justify-content:center; gap:16px;">
+    <div style="background:var(--surface); border-radius:16px; padding:24px; width:min(420px,92vw); position:relative;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+        <div style="font-family:'Fraunces',serif; font-size:1.2rem; font-weight:600;">Scan Barcode</div>
+        <button onclick="closeScanner()" style="background:none;border:none;cursor:pointer;font-size:1.3rem;color:var(--muted);">✕</button>
+      </div>
+      <!-- Video viewfinder -->
+      <div style="position:relative; background:#000; border-radius:10px; overflow:hidden; aspect-ratio:4/3; margin-bottom:14px;">
+        <video id="scan-video" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover;"></video>
+        <canvas id="scan-canvas" style="display:none;"></canvas>
+        <!-- Aim overlay -->
+        <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;">
+          <div style="width:70%;height:35%;border:2.5px solid rgba(126,200,126,0.9);border-radius:8px;box-shadow:0 0 0 2000px rgba(0,0,0,0.35);"></div>
+        </div>
+      </div>
+      <div id="scan-status" style="font-size:0.75rem;color:var(--muted);text-align:center;margin-bottom:12px;">Point camera at a barcode</div>
+      <!-- Manual entry fallback -->
+      <div style="display:flex;gap:8px;">
+        <input id="manual-barcode" type="text" inputmode="numeric" placeholder="Or type barcode number…" style="font-family:'DM Mono',monospace;font-size:0.82rem;padding:9px 12px;border:1.5px solid var(--border);border-radius:var(--tag-r);background:var(--bg);color:var(--text);outline:none;flex:1;" />
+        <button onclick="lookupBarcode(document.getElementById('manual-barcode').value)" class="btn btn-primary" style="white-space:nowrap;">Look up</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Form -->
+  <div class="add-form" id="add-form">
+    <div class="form-row">
+      <div class="form-group" style="flex:2; min-width:180px;">
+        <label>Item name</label>
+        <input type="text" id="f-name" placeholder="e.g. Greek Yogurt" />
+      </div>
+      <div class="form-group">
+        <label>Location</label>
+        <select id="f-loc">
+          <option value="fridge">🧊 Fridge</option>
+          <option value="freezer">❄️ Freezer</option>
+          <option value="cupboard">🗄️ Cupboard</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Expiry date</label>
+        <input type="date" id="f-date" />
+      </div>
+      <div class="form-group">
+        <label>Category</label>
+        <select id="f-cat">
+          <option value="dairy">🥛 Dairy</option>
+          <option value="meat">🥩 Meat & Fish</option>
+          <option value="fruit-veg">🥦 Fruit & Veg</option>
+          <option value="leftovers">🍱 Leftovers</option>
+          <option value="drinks">🥤 Drinks</option>
+          <option value="condiments">🫙 Condiments & Sauces</option>
+          <option value="snacks">🍿 Snacks</option>
+          <option value="frozen-meals">🧆 Frozen Meals</option>
+          <option value="bakery">🍞 Bakery</option>
+          <option value="other">📦 Other</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Quantity</label>
+        <input type="number" id="f-qty" min="1" value="1" />
+      </div>
+      <div class="form-group">
+        <label>Price ($)</label>
+        <input type="number" id="f-price" min="0" step="0.01" placeholder="0.00" />
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" onclick="addItem()">Save Item</button>
+      <button class="btn btn-ghost" onclick="toggleForm()">Cancel</button>
+    </div>
+  </div>
+
+  <!-- Filter bar -->
+  <div class="filter-bar" id="filter-bar">
+    <span class="filter-label">Show:</span>
+    <button class="filter-btn active" data-filter="all" onclick="setFilter(this)">All</button>
+    <button class="filter-btn" data-filter="expired" onclick="setFilter(this)">Expired</button>
+    <button class="filter-btn" data-filter="expiring" onclick="setFilter(this)">Expiring ≤3 days</button>
+    <button class="filter-btn" data-filter="ok" onclick="setFilter(this)">OK</button>
+  </div>
+
+  <!-- Items -->
+  <div id="view-items">
+    <div class="items-grid" id="items-grid"></div>
+    <div class="empty" id="empty-state" style="display:none">
+      <div class="empty-icon">🥗</div>
+      <div class="empty-text">Nothing here yet.</div>
+      <div class="empty-sub">Add your first item to get started.</div>
+    </div>
+  </div>
+
+  <!-- Metrics Panel -->
+  <div id="view-metrics" style="display:none">
+    <div class="metrics-grid" id="metrics-content"></div>
+  </div>
+
+  <!-- Expiry Defaults Panel -->
+  <div id="view-defaults" style="display:none">
+    <p style="font-size:0.8rem;color:var(--muted);margin-bottom:20px;line-height:1.6;">
+      These defaults auto-fill the expiry date when you pick a location + category in the Add Item form. You can always override manually.
+    </p>
+    <div id="defaults-grid"></div>
+    <div style="margin-top:20px;display:flex;gap:10px;">
+      <button class="btn btn-primary" onclick="saveDefaults()">Save Defaults</button>
+      <button class="btn btn-ghost" onclick="resetDefaults()">Reset to Recommended</button>
+    </div>
+  </div>
+</main>
+
+<script>
+  // ---- Category data ----
+  const CATS = {
+    'dairy':        { label: 'Dairy',               icon: '🥛' },
+    'meat':         { label: 'Meat & Fish',          icon: '🥩' },
+    'fruit-veg':    { label: 'Fruit & Veg',          icon: '🥦' },
+    'leftovers':    { label: 'Leftovers',            icon: '🍱' },
+    'drinks':       { label: 'Drinks',               icon: '🥤' },
+    'condiments':   { label: 'Condiments & Sauces',  icon: '🫙' },
+    'snacks':       { label: 'Snacks',               icon: '🍿' },
+    'frozen-meals': { label: 'Frozen Meals',         icon: '🧆' },
+    'bakery':       { label: 'Bakery',               icon: '🍞' },
+    'other':        { label: 'Other',                icon: '📦' },
+  };
+
+  function catTag(cat) {
+    const c = CATS[cat] || CATS['other'];
+    return `<span class="tag tag-cat">${c.icon} ${c.label}</span>`;
+  }
+
+  // ---- State ----
+  let items = JSON.parse(localStorage.getItem('keepfresh-items') || '[]');
+  let currentTab = 'all';
+  let currentFilter = 'all';
+
+  // Date will be set by applySmartDate() once defaults are initialized below
+
+  // ---- Helpers ----
+  function daysUntil(dateStr) {
+    const today = new Date(); today.setHours(0,0,0,0);
+    const exp = new Date(dateStr + 'T00:00:00');
+    return Math.round((exp - today) / 86400000);
+  }
+
+  function getStatus(d) {
+    if (d < 0) return 'expired';
+    if (d <= 3) return 'expiring';
+    return 'ok';
+  }
+
+  function locLabel(l) {
+    return { fridge: '🧊 Fridge', freezer: '❄️ Freezer', cupboard: '🗄️ Cupboard' }[l] || l;
+  }
+
+  function save() {
+    localStorage.setItem('keepfresh-items', JSON.stringify(items));
+  }
+
+  // ---- Form ----
+  function toggleForm() {
+    const f = document.getElementById('add-form');
+    f.classList.toggle('open');
+    document.getElementById('add-btn-icon').textContent = f.classList.contains('open') ? '✕' : '＋';
+    if (f.classList.contains('open')) {
+      applySmartDate();
+      document.getElementById('f-name').focus();
+    }
+  }
+
+  function addItem() {
+    const name = document.getElementById('f-name').value.trim();
+    const loc = document.getElementById('f-loc').value;
+    const cat = document.getElementById('f-cat').value;
+    const date = document.getElementById('f-date').value;
+    const qty = parseInt(document.getElementById('f-qty').value) || 1;
+    const price = parseFloat(document.getElementById('f-price').value) || null;
+    if (!name || !date) { alert('Please fill in name and expiry date.'); return; }
+    items.push({ id: Date.now(), name, loc, cat, date, qty, price });
+    save();
+    render();
+    // Reset
+    document.getElementById('f-name').value = '';
+    document.getElementById('f-date').valueAsDate = new Date();
+    document.getElementById('f-qty').value = 1;
+    document.getElementById('f-price').value = '';
+    toggleForm();
+  }
+
+  function deleteItem(id) {
+    items = items.filter(i => i.id !== id);
+    save(); render();
+  }
+
+  function changeQty(id, delta) {
+    const item = items.find(i => i.id === id);
+    if (!item) return;
+    item.qty = Math.max(1, (item.qty || 1) + delta);
+    save(); render();
+  }
+
+  // ---- Expiry Defaults ----
+  const RECOMMENDED_DEFAULTS = {
+    fridge: {
+      dairy: 7, meat: 3, 'fruit-veg': 5, leftovers: 3,
+      drinks: 7, condiments: 30, snacks: 14, 'frozen-meals': 3, bakery: 5, other: 5
+    },
+    freezer: {
+      dairy: 90, meat: 90, 'fruit-veg': 180, leftovers: 90,
+      drinks: 180, condiments: 365, snacks: 180, 'frozen-meals': 90, bakery: 60, other: 90
+    },
+    cupboard: {
+      dairy: 180, meat: 730, 'fruit-veg': 365, leftovers: 1,
+      drinks: 365, condiments: 365, snacks: 180, 'frozen-meals': 365, bakery: 30, other: 180
+    }
+  };
+
+  let expiryDefaults = JSON.parse(localStorage.getItem('keepfresh-defaults') || 'null')
+    || JSON.parse(JSON.stringify(RECOMMENDED_DEFAULTS));
+
+  // Now safe to call — defaults are initialized
+  applySmartDate();
+
+  function saveDefaults() {
+    // Read all inputs
+    document.querySelectorAll('.default-days-input').forEach(inp => {
+      const [loc, cat] = inp.dataset.key.split('|');
+      const val = parseInt(inp.value);
+      if (!isNaN(val) && val > 0) expiryDefaults[loc][cat] = val;
+    });
+    localStorage.setItem('keepfresh-defaults', JSON.stringify(expiryDefaults));
+    const btn = document.querySelector('[onclick="saveDefaults()"]');
+    btn.textContent = '✓ Saved!';
+    setTimeout(() => btn.textContent = 'Save Defaults', 1500);
+  }
+
+  function resetDefaults() {
+    expiryDefaults = JSON.parse(JSON.stringify(RECOMMENDED_DEFAULTS));
+    localStorage.setItem('keepfresh-defaults', JSON.stringify(expiryDefaults));
+    renderDefaultsPanel();
+  }
+
+  function getDefaultDays(loc, cat) {
+    return (expiryDefaults[loc] && expiryDefaults[loc][cat]) || 7;
+  }
+
+  function applySmartDate() {
+    const loc = document.getElementById('f-loc').value;
+    const cat = document.getElementById('f-cat').value;
+    const days = getDefaultDays(loc, cat);
+    const dt = new Date();
+    dt.setDate(dt.getDate() + days);
+    document.getElementById('f-date').valueAsDate = dt;
+  }
+
+  // ---- Tab / View switching ----
+  let currentView = 'items';
+
+  function setTabView(btn, view) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+    currentView = view;
+    document.getElementById('view-items').style.display = 'none';
+    document.getElementById('view-metrics').style.display = 'none';
+    document.getElementById('view-defaults').style.display = 'none';
+    document.getElementById('view-' + view).style.display = 'block';
+    // Hide scan/add buttons on non-items views
+    document.getElementById('items-actions').style.display = view === 'items' ? 'flex' : 'none';
+    document.getElementById('filter-bar').style.display = view === 'items' ? 'flex' : 'none';
+    document.getElementById('section-title').textContent = view === 'metrics' ? 'Metrics' : 'Expiry Defaults';
+    if (view === 'metrics') renderMetrics();
+    if (view === 'defaults') renderDefaultsPanel();
+  }
+
+  function setTab(btn) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+    currentView = 'items';
+    currentTab = btn.dataset.loc;
+    document.getElementById('view-items').style.display = 'block';
+    document.getElementById('view-metrics').style.display = 'none';
+    document.getElementById('view-defaults').style.display = 'none';
+    document.getElementById('items-actions').style.display = 'flex';
+    document.getElementById('filter-bar').style.display = 'flex';
+    const titles = { all: 'All Items', fridge: 'Fridge', freezer: 'Freezer', cupboard: 'Cupboard' };
+    document.getElementById('section-title').textContent = titles[currentTab];
+    render();
+  }
+
+  function setFilter(btn) {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentFilter = btn.dataset.filter;
+    render();
+  }
+
+  // ---- Metrics ----
+  function renderMetrics() {
+    const el = document.getElementById('metrics-content');
+    const now = new Date(); now.setHours(0,0,0,0);
+
+    const total = items.length;
+    const expired = items.filter(i => daysUntil(i.date) < 0);
+    const expiring = items.filter(i => { const d = daysUntil(i.date); return d >= 0 && d <= 3; });
+
+    // Money wasted (expired with price)
+    const wasted$ = expired.reduce((s, i) => s + (i.price != null ? i.price * (i.qty||1) : 0), 0);
+    // Money at risk (expiring ≤3 days)
+    const atRisk$ = expiring.reduce((s, i) => s + (i.price != null ? i.price * (i.qty||1) : 0), 0);
+    // Waste rate
+    const wasteRate = total > 0 ? Math.round((expired.length / total) * 100) : 0;
+    // Total inventory value
+    const totalVal = items.reduce((s, i) => s + (i.price != null ? i.price * (i.qty||1) : 0), 0);
+
+    // Most wasted category
+    const catCounts = {};
+    expired.forEach(i => { catCounts[i.cat||'other'] = (catCounts[i.cat||'other']||0) + 1; });
+    const topCat = Object.entries(catCounts).sort((a,b) => b[1]-a[1])[0];
+    const topCatLabel = topCat ? (CATS[topCat[0]]?.icon + ' ' + CATS[topCat[0]]?.label) : '—';
+
+    // Most wasted location
+    const locCounts = {};
+    expired.forEach(i => { locCounts[i.loc] = (locCounts[i.loc]||0) + 1; });
+    const topLoc = Object.entries(locCounts).sort((a,b) => b[1]-a[1])[0];
+    const topLocLabel = topLoc ? locLabel(topLoc[0]) : '—';
+
+    // Category breakdown (all items)
+    const catAll = {};
+    items.forEach(i => { catAll[i.cat||'other'] = (catAll[i.cat||'other']||0) + 1; });
+    const catSorted = Object.entries(catAll).sort((a,b) => b[1]-a[1]);
+    const maxCat = catSorted[0]?.[1] || 1;
+
+    // Expiry breakdown bar (expired vs expiring vs ok)
+    const okCount = items.filter(i => daysUntil(i.date) > 3).length;
+
+    el.innerHTML = `
+      <div class="metric-card">
+        <div class="metric-title">💸 Money Wasted</div>
+        <div class="metric-value red">$${wasted$.toFixed(2)}</div>
+        <div class="metric-sub">${expired.length} expired item${expired.length !== 1 ? 's' : ''}</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-title">⚠️ Money at Risk</div>
+        <div class="metric-value amber">$${atRisk$.toFixed(2)}</div>
+        <div class="metric-sub">${expiring.length} item${expiring.length !== 1 ? 's' : ''} expiring ≤3 days</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-title">📦 Total Inventory Value</div>
+        <div class="metric-value">$${totalVal.toFixed(2)}</div>
+        <div class="metric-sub">across ${total} item${total !== 1 ? 's' : ''}</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-title">📉 Waste Rate</div>
+        <div class="metric-value ${wasteRate > 30 ? 'red' : wasteRate > 10 ? 'amber' : 'green'}">${wasteRate}%</div>
+        <div class="metric-sub">of all items have expired</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-title">🏆 Most Wasted Category</div>
+        <div class="metric-value" style="font-size:1.6rem">${topCatLabel}</div>
+        <div class="metric-sub">${topCat ? topCat[1] + ' expired item' + (topCat[1]>1?'s':'') : 'No expired items yet'}</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-title">📍 Most Wasted Location</div>
+        <div class="metric-value" style="font-size:1.6rem">${topLocLabel}</div>
+        <div class="metric-sub">${topLoc ? topLoc[1] + ' expired item' + (topLoc[1]>1?'s':'') : 'No expired items yet'}</div>
+      </div>
+      <div class="metric-card full">
+        <div class="metric-title">📊 Health Breakdown</div>
+        <div class="bar-chart">
+          <div class="bar-row">
+            <div class="bar-label">✅ Good</div>
+            <div class="bar-track"><div class="bar-fill" style="width:${total?okCount/total*100:0}%;background:var(--ok)"></div></div>
+            <div class="bar-val">${okCount}</div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-label">⚠️ Expiring</div>
+            <div class="bar-track"><div class="bar-fill" style="width:${total?expiring.length/total*100:0}%;background:var(--warn)"></div></div>
+            <div class="bar-val">${expiring.length}</div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-label">❌ Expired</div>
+            <div class="bar-track"><div class="bar-fill" style="width:${total?expired.length/total*100:0}%;background:var(--danger)"></div></div>
+            <div class="bar-val">${expired.length}</div>
+          </div>
+        </div>
+      </div>
+      <div class="metric-card full">
+        <div class="metric-title">🗂️ Items by Category</div>
+        <div class="bar-chart">
+          ${catSorted.map(([cat, count]) => {
+            const c = CATS[cat] || CATS['other'];
+            return `<div class="bar-row">
+              <div class="bar-label">${c.icon} ${c.label}</div>
+              <div class="bar-track"><div class="bar-fill" style="width:${count/maxCat*100}%;background:#9b59b6"></div></div>
+              <div class="bar-val">${count}</div>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  // ---- Expiry Defaults Panel ----
+  const LOC_STYLES = {
+    fridge:   { label: '🧊 Fridge',   bg: '#dceeff', color: 'var(--fridge)' },
+    freezer:  { label: '❄️ Freezer',  bg: '#d5e0f0', color: 'var(--freezer)' },
+    cupboard: { label: '🗄️ Cupboard', bg: '#f0e4d4', color: 'var(--cupboard)' },
+  };
+
+  function renderDefaultsPanel() {
+    const grid = document.getElementById('defaults-grid');
+    const locs = ['fridge', 'freezer', 'cupboard'];
+    const cats = Object.keys(CATS);
+    let html = '';
+    locs.forEach(loc => {
+      const ls = LOC_STYLES[loc];
+      cats.forEach(cat => {
+        const c = CATS[cat];
+        const days = expiryDefaults[loc][cat] || 7;
+        html += `<div class="default-row">
+          <span class="default-loc-badge" style="background:${ls.bg};color:${ls.color}">${ls.label}</span>
+          <span class="default-cat">${c.icon} ${c.label}</span>
+          <div class="default-days-wrap">
+            <label>Days</label>
+            <input class="default-days-input" type="number" min="1" max="3650"
+              data-key="${loc}|${cat}" value="${days}" />
+          </div>
+        </div>`;
+      });
+    });
+    grid.innerHTML = html;
+  }
+
+  // ---- Render ----
+  function render() {
+    let visible = items.filter(i => {
+      if (currentTab !== 'all' && i.loc !== currentTab) return false;
+      const d = daysUntil(i.date);
+      const s = getStatus(d);
+      if (currentFilter === 'expired' && s !== 'expired') return false;
+      if (currentFilter === 'expiring' && s !== 'expiring') return false;
+      if (currentFilter === 'ok' && s !== 'ok') return false;
+      return true;
+    });
+
+    // Sort: expired first, then expiring, then ok; within groups sort by date
+    visible.sort((a, b) => {
+      const da = daysUntil(a.date), db = daysUntil(b.date);
+      return da - db;
+    });
+
+    const grid = document.getElementById('items-grid');
+    const empty = document.getElementById('empty-state');
+
+    if (visible.length === 0) {
+      grid.innerHTML = '';
+      empty.style.display = 'block';
+    } else {
+      empty.style.display = 'none';
+      grid.innerHTML = visible.map(item => {
+        const d = daysUntil(item.date);
+        const s = getStatus(d);
+        const daysText = d < 0 ? `${Math.abs(d)}d ago` : d === 0 ? 'Today!' : `${d} days`;
+        const badgeClass = s === 'expired' ? 'red' : s === 'expiring' ? 'amber' : 'green';
+        const statusLabel = s === 'expired' ? 'Expired' : s === 'expiring' ? 'Expiring soon' : 'Good';
+        const expFormatted = new Date(item.date + 'T00:00:00').toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' });
+        return `
+          <div class="item-card ${s}">
+            <div class="item-header">
+              <div class="item-name">${escHtml(item.name)}</div>
+              <button class="item-delete" onclick="deleteItem(${item.id})" title="Remove">✕</button>
+            </div>
+            <div class="item-meta">
+              <span class="tag tag-loc-${item.loc}">${locLabel(item.loc)}</span>
+              ${item.cat ? catTag(item.cat) : ''}
+              <span class="tag tag-status-${s}">${statusLabel}</span>
+            </div>
+            <div class="days-badge ${badgeClass}">${daysText}</div>
+            <div class="days-label">until expiry</div>
+            <div class="item-expiry" style="margin-top:8px">📅 ${expFormatted}</div>
+            ${item.price != null ? `<div class="item-price">💵 $${(item.price).toFixed(2)} each${item.qty > 1 ? ` <span class="price-total">· $${(item.price * item.qty).toFixed(2)} total</span>` : ''}</div>` : ''}
+            <div class="qty-row">
+              <button class="qty-btn" onclick="changeQty(${item.id}, -1)">−</button>
+              <span class="qty-val">${item.qty || 1}</span>
+              <button class="qty-btn" onclick="changeQty(${item.id}, +1)">＋</button>
+              <span style="font-size:0.65rem;color:var(--muted);margin-left:4px">qty</span>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    updateStats();
+  }
+
+  function escHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  function updateStats() {
+    const expired = items.filter(i => daysUntil(i.date) < 0).length;
+    const expiring = items.filter(i => { const d = daysUntil(i.date); return d >= 0 && d <= 3; }).length;
+    document.getElementById('stat-expired').textContent = expired;
+    document.getElementById('stat-expiring').textContent = expiring;
+    document.getElementById('stat-total').textContent = items.length;
+
+    // Money at risk = value of expired + expiring items
+    const atRisk = items.filter(i => { const d = daysUntil(i.date); return d <= 3; })
+      .reduce((sum, i) => sum + (i.price != null ? i.price * (i.qty || 1) : 0), 0);
+    document.getElementById('stat-atrisk').textContent = `$${atRisk.toFixed(2)}`;
+
+    const banner = document.getElementById('notif-banner');
+    if (expired > 0 || expiring > 0) {
+      let msg = [];
+      if (expired > 0) msg.push(`${expired} item${expired > 1 ? 's have' : ' has'} expired`);
+      if (expiring > 0) msg.push(`${expiring} item${expiring > 1 ? 's are' : ' is'} expiring within 3 days`);
+      document.getElementById('notif-text').textContent = msg.join(' · ');
+      banner.classList.add('show');
+    } else {
+      banner.classList.remove('show');
+    }
+  }
+
+  // ---- Barcode Scanner ----
+  let scanReader = null;
+  let scanStream = null;
+  let scanInterval = null;
+
+  function openScanner() {
+    document.getElementById('scanner-modal').style.display = 'flex';
+    document.getElementById('scan-status').textContent = 'Starting camera…';
+    document.getElementById('manual-barcode').value = '';
+    startCamera();
+  }
+
+  function closeScanner() {
+    stopCamera();
+    document.getElementById('scanner-modal').style.display = 'none';
+  }
+
+  async function startCamera() {
+    try {
+      scanStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }
+      });
+      const video = document.getElementById('scan-video');
+      video.srcObject = scanStream;
+      await video.play();
+      document.getElementById('scan-status').textContent = 'Point camera at a barcode';
+      startDecoding();
+    } catch (e) {
+      document.getElementById('scan-status').textContent = '⚠️ Camera not available — use manual entry below.';
+    }
+  }
+
+  function stopCamera() {
+    clearInterval(scanInterval);
+    if (scanStream) { scanStream.getTracks().forEach(t => t.stop()); scanStream = null; }
+  }
+
+  function startDecoding() {
+    const video = document.getElementById('scan-video');
+    const canvas = document.getElementById('scan-canvas');
+    const ctx = canvas.getContext('2d');
+
+    // Use ZXing if available
+    if (window.ZXing) {
+      const hints = new window.ZXing.Map();
+      const formats = [
+        window.ZXing.BarcodeFormat.EAN_13,
+        window.ZXing.BarcodeFormat.EAN_8,
+        window.ZXing.BarcodeFormat.UPC_A,
+        window.ZXing.BarcodeFormat.UPC_E,
+      ];
+      hints.set(window.ZXing.DecodeHintType.POSSIBLE_FORMATS, formats);
+      scanReader = new window.ZXing.MultiFormatReader();
+      scanReader.setHints(hints);
+    }
+
+    scanInterval = setInterval(() => {
+      if (!video.videoWidth) return;
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      ctx.drawImage(video, 0, 0);
+
+      if (scanReader) {
+        try {
+          const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const lum = new window.ZXing.RGBLuminanceSource(imgData.data, canvas.width, canvas.height);
+          const bmp = new window.ZXing.BinaryBitmap(new window.ZXing.HybridBinarizer(lum));
+          const result = scanReader.decode(bmp);
+          if (result) {
+            clearInterval(scanInterval);
+            document.getElementById('scan-status').textContent = `✅ Found: ${result.getText()} — looking up…`;
+            lookupBarcode(result.getText());
+          }
+        } catch (_) { /* no barcode yet */ }
+      }
+    }, 300);
+  }
+
+  async function lookupBarcode(barcode) {
+    barcode = (barcode || '').trim();
+    if (!barcode) { alert('Please enter a barcode number.'); return; }
+    stopCamera();
+    document.getElementById('scan-status').textContent = `🔍 Looking up ${barcode}…`;
+
+    try {
+      const res = await fetch(`https://world.openfoodfacts.org/api/v0/product/${barcode}.json`);
+      const data = await res.json();
+
+      if (data.status !== 1 || !data.product) {
+        document.getElementById('scan-status').textContent = '❌ Product not found. Fill in details manually.';
+        closeScanner();
+        prefillForm({ name: '' });
+        return;
+      }
+
+      const p = data.product;
+      const name = p.product_name || p.abbreviated_product_name || '';
+      const brand = p.brands || '';
+      const fullName = brand && !name.toLowerCase().includes(brand.toLowerCase())
+        ? `${brand} ${name}` : name;
+
+      // Map OFF category to our categories
+      const offCats = (p.categories_tags || []).join(' ');
+      let cat = 'other';
+      if (/dairy|milk|cheese|yogurt|cream/i.test(offCats)) cat = 'dairy';
+      else if (/meat|fish|seafood|poultry/i.test(offCats)) cat = 'meat';
+      else if (/fruit|vegetable|veg/i.test(offCats)) cat = 'fruit-veg';
+      else if (/beverages|drinks|juice|water|soda/i.test(offCats)) cat = 'drinks';
+      else if (/sauce|condiment|dressing|seasoning/i.test(offCats)) cat = 'condiments';
+      else if (/snack|chip|crisp|biscuit|cookie/i.test(offCats)) cat = 'snacks';
+      else if (/frozen/i.test(offCats)) cat = 'frozen-meals';
+      else if (/bread|bakery|pastry|cake/i.test(offCats)) cat = 'bakery';
+
+      closeScanner();
+      prefillForm({ name: fullName.trim(), cat });
+      document.getElementById('scan-status').textContent = 'Point camera at a barcode';
+
+    } catch (e) {
+      document.getElementById('scan-status').textContent = '❌ Lookup failed — check your connection.';
+      closeScanner();
+      prefillForm({ name: '' });
+    }
+  }
+
+  function prefillForm(data) {
+    // Open the add form and fill what we have
+    const form = document.getElementById('add-form');
+    if (!form.classList.contains('open')) toggleForm();
+    if (data.name !== undefined) document.getElementById('f-name').value = data.name;
+    if (data.cat) document.getElementById('f-cat').value = data.cat;
+    document.getElementById('f-name').focus();
+  }
+
+  // Close scanner on backdrop click
+  document.getElementById('scanner-modal').addEventListener('click', function(e) {
+    if (e.target === this) closeScanner();
+  });
+
+  // Auto-fill expiry date when location or category changes
+  document.getElementById('f-loc').addEventListener('change', applySmartDate);
+  document.getElementById('f-cat').addEventListener('change', applySmartDate);
+
+  // Enter key in name field
+  document.getElementById('f-name').addEventListener('keydown', e => {
+    if (e.key === 'Enter') addItem();
+  });
+
+  // Load seed data if empty
+  if (items.length === 0) {
+    const today = new Date();
+    const d = (offset) => {
+      const dt = new Date(today);
+      dt.setDate(dt.getDate() + offset);
+      return dt.toISOString().split('T')[0];
+    };
+    items = [
+      { id: 1, name: 'Greek Yogurt',    loc: 'fridge',    cat: 'dairy',        date: d(1),   qty: 2, price: 1.50 },
+      { id: 2, name: 'Cheddar Cheese',  loc: 'fridge',    cat: 'dairy',        date: d(7),   qty: 1, price: 2.80 },
+      { id: 3, name: 'Leftover Pasta',  loc: 'fridge',    cat: 'leftovers',    date: d(-1),  qty: 1, price: null },
+      { id: 4, name: 'Frozen Peas',     loc: 'freezer',   cat: 'fruit-veg',    date: d(60),  qty: 1, price: 1.10 },
+      { id: 5, name: 'Chicken Breasts', loc: 'freezer',   cat: 'meat',         date: d(30),  qty: 3, price: 3.50 },
+      { id: 6, name: 'Tinned Tomatoes', loc: 'cupboard',  cat: 'condiments',   date: d(180), qty: 4, price: 0.65 },
+      { id: 7, name: 'Oat Milk',        loc: 'fridge',    cat: 'drinks',       date: d(3),   qty: 1, price: 1.40 },
+      { id: 8, name: 'Eggs',            loc: 'fridge',    cat: 'dairy',        date: d(14),  qty: 6, price: 0.35 },
+    ];
+    save();
+  }
+
+  render();
+</script>
+</body>
+</html>
